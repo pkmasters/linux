@@ -1,0 +1,23 @@
+Step CA Setup - BYO CA
+
+Create boilerplate configuration:
+sudo step ca init
+Files are created in $HOME/.step = /root/.step when ran as root
+
+Delete root CA signing key, not needed:
+shred -u /root/.step/secrets/root_ca_key
+
+Replace Generated Root CA with existing Root CA:
+nano root.crt > paste certificate
+mv root.crt /root/.step/certs/root_ca.crt
+
+Generate new signing key and int signed by existing Root CA:
+step certificate create "Xoiph ACME X1" intermediate.csr intermediate_ca_key --csr
+
+Transfer .csr and sign it via AD CS:
+certreq -submit -attrib "CertificateTemplate:SubCA" intermediate.csr intermediate.crt
+
+Replace intermediate.crt and signing key
+nano intermediate.crt > paste certificate
+mv intermediate.crt /root/.step/certs/intermediate_ca.crt
+mv intermediate_ca_key /root/.step/secrets/intermediate_ca_key
