@@ -12,7 +12,7 @@ nano root.crt > paste certificate
 mv root.crt /root/.step/certs/root_ca.crt
 
 Generate new signing key and int signed by existing Root CA:
-step certificate create "Xoiph ACME X1" intermediate.csr intermediate_ca_key --csr
+step certificate create "Xoiph ACME X1" intermediate.csr intermediate_ca_key --csr --kty RSA --size 4096
 
 Transfer .csr and sign it via AD CS:
 certreq -submit -attrib "CertificateTemplate:SubCA" intermediate.csr intermediate.crt
