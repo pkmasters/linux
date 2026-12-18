@@ -1,0 +1,90 @@
+Setup certbot for pulling certificates via LE for DNS over HTTPS
+
+sudo apt update && sudo apt install -y curl jq
+
+sudo mkdir -p /etc/letsencrypt/pdns-hooks
+
+sudo tee /etc/letsencrypt/pdns-hooks/auth.sh > /dev/null <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+PDNS_API_URL="https://dnsapi.domain.com"
+PDNS_API_KEY=""
+PDNS_ZONE="domain.com." # Note the trailing dot!
+
+RECORD_NAME="_acme-challenge.${CERTBOT_DOMAIN}."
+PAYLOAD=$(jq -n \
+  --arg name "$RECORD_NAME" \
+  --arg content "\"${CERTBOT_VALIDATION}\"" \
+  '{rrsets: [{name: $name, type: "TXT", ttl: 60, changetype: "REPLACE", records: [{content: $content, disabled: false}]}]}')
+
+curl -sf -X PATCH "${PDNS_API_URL}/api/v1/servers/localhost/zones/${PDNS_ZONE}" \
+  -H "X-API-Key: ${PDNS_API_KEY}" \
+  -H "Content-Type: application/json" \
+  -d "$PAYLOAD"
+
+# Wait for DNS propagation to secondary/public nameservers
+sleep 20
+EOF
+
+##
+
+sudo tee /etc/letsencrypt/pdns-hooks/cleanup.sh > /dev/null <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+PDNS_API_URL="https://dnsapi.domain.com"
+PDNS_API_KEY=""
+PDNS_ZONE="holmen.k12.wi.us." # Note the trailing dot!
+
+RECORD_NAME="_acme-challenge.${CERTBOT_DOMAIN}."
+PAYLOAD=$(jq -n \
+  --arg name "$RECORD_NAME" \
+  '{rrsets: [{name: $name, type: "TXT", changetype: "DELETE"}]}')
+
+curl -sf -X PATCH "${PDNS_API_URL}/api/v1/servers/localhost/zones/${PDNS_ZONE}" \
+  -H "X-API-Key: ${PDNS_API_KEY}" \
+  -H "Content-Type: application/json" \
+  -d "$PAYLOAD"
+EOF
+
+sudo chmod 700 /etc/letsencrypt/pdns-hooks/auth.sh /etc/letsencrypt/pdns-hooks/cleanup.sh
+
+##
+
+sudo tee /etc/letsencrypt/renewal-hooks/deploy/technitium-doh.sh > /dev/null <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+if [ "$RENEWED_LINEAGE" = "/etc/letsencrypt/live/technitium-doh" ]; then
+  PFX_PATH="/etc/dns/ssl/doh-cert.pfx"
+
+  # 1. Build the new .pfx on Server 1
+  openssl pkcs12 -export \
+    -out "$PFX_PATH" \
+    -inkey "$RENEWED_LINEAGE/privkey.pem" \
+    -in "$RENEWED_LINEAGE/fullchain.pem" \
+    -password pass:
+  chown root:dns-server "$PFX_PATH"
+  chmod 640 "$PFX_PATH"
+
+  # 2. Stream directly to Server 2 via sudo (no /tmp file left behind)
+  ssh dns02 \
+    "sudo tee ${PFX_PATH} > /dev/null && sudo chown -R root:dns-server ${PFX_PATH} && sudo chmod 640 ${PFX_PATH}" < "$PFX_PATH"
+fi
+EOF
+
+sudo chmod 700 /etc/letsencrypt/renewal-hooks/deploy/technitium-doh.sh
+
+sudo certbot certonly \
+  --cert-name technitium-doh \
+  --key-type rsa \
+  --rsa-key-size 4096 \
+  --register-unsafely-without-email \
+  --agree-tos \
+  --manual \
+  --preferred-challenges dns \
+  --manual-auth-hook /etc/letsencrypt/pdns-hooks/auth.sh \
+  --manual-cleanup-hook /etc/letsencrypt/pdns-hooks/cleanup.sh \
+  --server https://acme-v02.api.letsencrypt.org/directory \
+  -d doh.domain.com
