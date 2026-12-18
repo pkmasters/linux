@@ -1,0 +1,48 @@
+sudo nano /usr/local/bin/technitium-cert-deploy.sh
+#!/bin/bash
+DOMAIN="dns1.domain.com"
+PFX_PATH="/etc/dns/ssl/technitium.pfx"
+PFX_PASS="xxx"
+
+mkdir -p /etc/dns/ssl
+
+openssl pkcs12 -export \
+  -out "$PFX_PATH" \
+  -inkey "/etc/letsencrypt/live/$DOMAIN/privkey.pem" \
+  -in "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" \
+  -passout "pass:$PFX_PASS"
+
+chown root:dns-server /etc/dns/ssl "$PFX_PATH"
+chmod 750 /etc/dns/ssl
+chmod 640 "$PFX_PATH"
+
+sudo nano /usr/local/bin/tech-auth-hook.sh
+#!/bin/bash
+TOKEN="xxxxx"
+ZONE="domain.com"   # Adjust to your zone
+
+curl -sS "http://127.0.0.1:5380/api/zones/records/add?token=${TOKEN}&domain=_acme-challenge.${CERTBOT_DOMAIN}&zone=${ZONE}&type=TXT&text=${CERTBOT_VALIDATION}&ttl=60" > /dev/null
+sleep 5
+
+sudo nano /usr/local/bin/tech-cleanup-hook.sh
+#!/bin/bash
+TOKEN="xxxxxx"
+ZONE="domain.com"   # Adjust to your zone
+
+curl -sS "http://127.0.0.1:5380/api/zones/records/delete?token=${TOKEN}&domain=_acme-challenge.${CERTBOT_DOMAIN}&zone=${ZONE}&type=TXT&text=${CERTBOT_VALIDATION}" > /dev/null
+
+Install certbot and configure certbot
+sudo apt install certbot -y
+
+sudo certbot certonly \
+  --server https://acme.domain.com/acme/acme/directory \
+  --key-type rsa --rsa-key-size 4096 \
+  --no-eff-email \
+  --register-unsafely-without-email \
+  --manual --preferred-challenges dns \
+  --manual-auth-hook /usr/local/bin/tech-auth-hook.sh \
+  --manual-cleanup-hook /usr/local/bin/tech-cleanup-hook.sh \
+  --deploy-hook /usr/local/bin/technitium-cert-deploy.sh \
+  -d dns1.domain.com
+
+sudo openssl pkcs12 -in /etc/dns/ssl/technitium.pfx -passin pass:xxx -noout -info
