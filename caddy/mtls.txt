@@ -1,0 +1,90 @@
+mTLS = mutual TLS
+
+Ensures that the client connecting to the web server is "legit"
+
+When a client navigates to the web server, it will prompt for a certificate to verify against a verified Root CA
+
+Great way for controlling access to internal and external web servers
+
+Here is a configuration that uses a global block and is imported in the tls section of the domain block
+
+(tls_client) {
+        client_auth {
+                mode require_and_verify
+                trust_pool file {
+                        pem_file /usr/local/share/ca-certificates/RootCA.crt
+                }
+        }
+}
+
+*.internal.domain.com {
+	tls {
+		key_type rsa4096
+		issuer acme {
+			dir https://acme.domain.com/acme/acme/directory
+			dns technitium {
+				server_url https://dns01.domain.com:53443
+				api_token "xxx"
+		}
+		import tls_client
+	}
+	@server-int host server.internal.domain.com
+	handle @server-int {
+		reverse_proxy x.x.x.x:8008
+	}
+}
+
+This can go more in depth by allowing clients based on their certificate OU
+
+This just adds a slight difference in the configuration
+
+*.internal.domain.com {
+	tls {
+		key_type rsa4096
+		issuer acme {
+			dir https://acme.domain.com/acme/acme/directory
+			dns technitium {
+				server_url https://dns01.domain.com:53443
+				api_token "xxx"
+		}
+		import tls_client
+	}
+	@server-int host server.internal.domain.com
+	handle @server-int
+		@allowed_clients vars_regexp {http.request.tls.client.subject} OU=IT-Staff
+		handle @allowed_clients {
+			reverse_proxy x.x.x.x:8080
+		}
+		handle {
+			respond "Forbidden: Client certificate is not valid to access this web app." 403
+	}
+}
+
+Here is a global configuration block for a cleaner setup
+
+(require_ou) {
+        @allowed_clients vars_regexp {http.request.tls.client.subject} OU={args[0]}
+        handle @allowed_clients {
+                reverse_proxy {args[1]}
+        }
+        handle {
+                respond "Forbidden: Client certificate is not valid to access this web app." 403
+        }
+}
+
+*.internal.domain.com {
+	tls {
+		key_type rsa4096
+		issuer acme {
+			dir https://acme.domain.com/acme/acme/directory
+			dns technitium {
+				server_url https://dns01.domain.coms:53443
+				api_token "xxx"
+		}
+		import tls_client
+	}
+	@server-int host server.internal.domain.com
+	handle @server-int {
+		import require_ou IT-Staff x.x.x.x:8008
+	}
+}
