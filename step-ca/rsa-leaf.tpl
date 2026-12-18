@@ -3,7 +3,7 @@
 {{- if not (typeIs "*rsa.PublicKey" .Insecure.CR.PublicKey) }}
   {{- fail "Only RSA public keys are permitted" }}
 {{- end }}
-{{- if lt .Insecure.CR.PublicKey.Size 256 }}
+{{- if lt .Insecure.CR.PublicKey.Size 2048 }}
   {{- fail "RSA key size must be at least 2048 bits" }}
 {{- end }}
 {
