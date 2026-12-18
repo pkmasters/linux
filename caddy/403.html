@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Access Denied</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #1f2937; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); max-width: 480px; text-align: center; }
+    h1 { color: #b91c1c; margin-top: 0; }
+    .details { background: #f9fafb; padding: 0.75rem; border-radius: 4px; font-family: monospace; font-size: 0.9rem; margin: 1rem 0; word-break: break-all; }
+    a { display: inline-block; margin-top: 1rem; padding: 0.6rem 1.2rem; background: #2563eb; color: white; text-decoration: none; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>403 – Access Denied</h1>
+    <p>Your client certificate does not have permission to access this internal application.</p>
+    <div class="details">Certificate: {{placeholder "http.request.tls.client.subject"}}</div>
+    <p>If you believe you should have access, please contact the IT Help Desk.</p>
+    <a href="https://helpdesk.domain.com">Contact IT Support</a>
+  </div>
+</body>
+</html>
