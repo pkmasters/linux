@@ -88,3 +88,20 @@ Here is a global configuration block for a cleaner setup
 		import require_ou IT-Staff x.x.x.x:8008
 	}
 }
+
+Here is an updated global configuration for html instead of text
+
+(require_ou) {
+        @allowed_clients vars_regexp {http.request.tls.client.subject} OU={args[0]}
+        handle @allowed_clients {
+                reverse_proxy {args[1]}
+        }
+        handle {
+                root * /etc/caddy/errors
+                rewrite * /403.html
+                templates
+                file_server {
+                        status 403
+                }
+        }
+}
